@@ -620,6 +620,7 @@ const EN = {
   '운동 세션 정보가 올바르지 않아요.': 'The workout session info is invalid.',
   '운동 기록 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.':
     'Couldn\u2019t reach the workout server. Please try again in a moment.',
+  '응원 정보가 올바르지 않아요.': 'Invalid cheer info.',
   '그룹 정보가 올바르지 않아요.': 'The group info is invalid.',
   '기간이 올바르지 않아요.': 'The date range is invalid.',
   '날짜가 올바르지 않아요.': 'The date is invalid.',

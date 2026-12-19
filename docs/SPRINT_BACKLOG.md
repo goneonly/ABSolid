@@ -51,6 +51,7 @@
 - 진행 (2026-11-19): 3단계(운동 시작과 완료 검증) 중 서버 주소 `POST /api/workouts/start`, `POST /api/workouts/complete` 완료. 3-3 앱의 `startWorkoutSession`, `completeWorkout` 을 이 주소로 연결 완료 (로그인 토큰을 실어 보냄). 남은 일은 미리보기 배포에서 로그인한 채 운동 완료 확인, main 에 합치기
 - 진행 (2026-11-20): 4단계 시작. 4-1 리더보드 주소 `GET /api/groups/:groupId/workouts` 완료 (그룹 id 를 받아 서버가 멤버를 찾음, 멤버가 아니면 403, 기간은 최대 366일). 다음은 4-2 그룹 현황 주소, 4-3 앱 연결
 - 진행 (2026-12-19): 4-2 그룹 현황 주소 `GET /api/groups/:groupId/status`, 4-3 앱 연결(`fetchGroupWorkoutDates`, `fetchGroupStatus`) 완료, PR #16 으로 반영. 다음은 5단계 응원과 알림
+- 진행 (2026-12-19): 5단계 시작. 5-1 응원 보내기 주소 `POST /api/cheers` 완료. 다음은 5-2 응원 알림 주소, 5-3 앱 연결 (`sendCheer`, `notifyCheer`)
 
 - 만들 주소: `GET /api/announcements/active` (누구나), `GET /api/me` (로그인 필수, 토큰 확인 연습용)
 - 새 서버가 실패하면 공지 배너만 안 보이고 앱은 정상 동작 (예전 방식으로 대신 요청하지 않음)

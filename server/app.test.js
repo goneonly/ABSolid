@@ -463,3 +463,60 @@ describe('GET /api/groups/:groupId/status', () => {
     }
   })
 })
+
+describe('POST /api/cheers', () => {
+  const GROUP = '11111111-2222-4333-8444-555555555555'
+  const FRIEND = '99999999-8888-4777-8666-555555555555'
+  const cheer = (body, token = 'good-token') =>
+    app.request('/api/cheers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(body),
+    })
+
+  it('로그인하지 않으면 401, DB 에 묻지 않음', async () => {
+    const res = await cheer({ groupId: GROUP, toUserId: FRIEND }, null)
+    expect(res.status).toBe(401)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('그룹 id 나 멤버 id 중 하나라도 이상하면 400, DB 에 묻지 않음', async () => {
+    for (const body of [{}, { groupId: GROUP }, { toUserId: FRIEND }, { groupId: GROUP, toUserId: 'x' }]) {
+      const res = await cheer(body)
+      expect(res.status).toBe(400)
+      expect(await res.json()).toEqual({ error: '응원 정보가 올바르지 않아요.' })
+    }
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('성공하면 200 과 { cheerId }. 로그인한 사람 신분으로 send_cheer 를 부름', async () => {
+    rpc.mockResolvedValue({ data: 42, error: null })
+    const res = await cheer({ groupId: GROUP, toUserId: FRIEND })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ cheerId: 42 })
+    expect(rpc).toHaveBeenCalledWith('send_cheer', { p_group: GROUP, p_to: FRIEND })
+    expect(db.tokens.at(-1)).toBe('good-token')
+  })
+
+  it('오늘 이미 응원했으면 200 과 { cheerId: null }', async () => {
+    rpc.mockResolvedValue({ data: null, error: null })
+    const res = await cheer({ groupId: GROUP, toUserId: FRIEND })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ cheerId: null })
+  })
+
+  it('DB 가 판단해 거절(P0001: 같은 그룹이 아님 등)하면 422 와 DB 문구 그대로', async () => {
+    const message = '같은 그룹 멤버만 응원할 수 있어요.'
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message } })
+    const res = await cheer({ groupId: GROUP, toUserId: FRIEND })
+    expect(res.status).toBe(422)
+    expect(await res.json()).toEqual({ error: message })
+  })
+
+  it('그 밖의 DB 오류는 503, 내부 내용은 숨김', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: '08006', message: 'connection failure' } })
+    const res = await cheer({ groupId: GROUP, toUserId: FRIEND })
+    expect(res.status).toBe(503)
+    expect((await res.json()).error).not.toContain('connection')
+  })
+})

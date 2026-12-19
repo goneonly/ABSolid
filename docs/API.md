@@ -148,6 +148,7 @@ Supabase 앞에 둔 Hono 서버입니다. 코드는 `server/app.js`, 배포 입�
 | `POST /api/workouts/complete` | 로그인 토큰 | 운동 완료. 본문 `{ sessionId }`(글자). 시작한 지 영상 길이의 80% 이상 지났으면 기록하고 `{ date }`. 세션 번호가 없으면 400. 앱의 `completeWorkout` 이 사용 (오프라인, 401, 500, 503 은 다음 접속 때 다시 시도, 400, 422 는 다시 시도하지 않음) |
 | `GET /api/groups/:groupId/workouts?start=&end=` | 로그인 토큰 | 리더보드용. 기간 안에 그룹 멤버별로 운동한 날짜 `{ dates: { 멤버id: ['YYYY-MM-DD', ...] } }`. 그룹 id 가 uuid 가 아니거나 기간이 이상하면(날짜 형식, 시작이 끝보다 늦음, 366일 초과) 400, 그 그룹 멤버가 아니면 403. 앱의 `fetchGroupWorkoutDates` 가 사용 (실패하면 빈 객체) |
 | `GET /api/groups/:groupId/status?today=` | 로그인 토큰 | 그룹 현황. `{ members: [{ id, nickname, avatar, dates }], photos: [{ id, path }], hiddenCount }`. `dates` 는 오늘을 포함한 최근 7일 중 운동한 날, `photos` 는 오늘 인증샷의 저장 경로, `hiddenCount` 는 내가 차단해서 뺀 멤버 수. 닉네임이 없으면 null, 사진이 없으면 빈 글자. 그룹 id 나 날짜가 이상하면 400, 그 그룹 멤버가 아니면 403, DB 를 못 읽으면 503. 앱의 `fetchGroupStatus` 가 사용 (실패하면 오류를 던지고, 화면은 먼저 받아 둔 내용을 그대로 둠) |
+| `POST /api/cheers` | 로그인 토큰 | 응원 보내기. 본문 `{ groupId, toUserId }`. 같은 그룹 멤버에게 하루 한 번이고 `{ cheerId }`, 오늘 이미 응원했으면 `{ cheerId: null }`. id 가 uuid 가 아니면 400, DB 가 거절하면(같은 그룹이 아님, 자기 자신, 차단 관계) 422. 앱 연결은 아직 (5-3) |
 
 로그인이 필요한 주소는 `Authorization: Bearer <로그인 토큰>` 헤더를 받습니다. 토큰이 없거나 틀리면 401, Supabase 에 연결하지 못하면 503 과 `{ error }` 를 돌려줍니다. DB 함수가 판단해 거절하면(시청 시간 부족 등) 422 와 DB 가 만든 안내 문구 `{ error }` 를 그대로 돌려줍니다.
 

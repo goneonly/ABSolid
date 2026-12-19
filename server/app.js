@@ -240,6 +240,28 @@ app.get('/groups/:groupId/status', requireUser, async (c) => {
   return c.json({ members: shown, photos, hiddenCount: ids.length - shown.length })
 })
 
+// 응원 보내기 (로그인 필수): 같은 그룹 멤버에게 하루 한 번
+// 요청 본문: { groupId: 그룹 id, toUserId: 응원할 멤버 id }
+// 응답: 200 { cheerId: 새 응원 번호, 오늘 이미 응원했으면 null }
+//       400 id 모양이 이상함 / 401 로그인 필요 / 422 DB 가 거절(같은 그룹이 아님, 자기 자신 등) / 503 DB 연결 실패
+app.post('/cheers', requireUser, async (c) => {
+  const { groupId, toUserId } = await c.req.json()
+  if (!isUuid(groupId) || !isUuid(toUserId)) {
+    return c.json({ error: '응원 정보가 올바르지 않아요.' }, 400)
+  }
+
+  const { data, error } = await supabaseFor(c.get('token')).rpc('send_cheer', { p_group: groupId, p_to: toUserId })
+
+  if (error) {
+    if (error.code === 'P0001') {
+      return c.json({ error: error.message }, 422)
+    }
+    return c.json({ error: '응원을 보내지 못했어요. 잠시 후 다시 시도해 주세요.' }, 503)
+  }
+
+  return c.json({ cheerId: data })
+})
+
 // 없는 주소: 앱이 읽기 쉬운 JSON 으로 404
 app.notFound((c) => c.json({ error: '없는 주소예요.' }, 404))
 
