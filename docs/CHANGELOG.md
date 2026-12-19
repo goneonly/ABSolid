@@ -11,8 +11,9 @@
 
 **내부**
 - 자체 백엔드 4단계 시작: 리더보드 주소 `GET /api/groups/:groupId/workouts` (`server/app.js`). 그 그룹 멤버만 볼 수 있고(403), 그룹 id 와 기간을 DB 에 묻기 전에 검사(400, `server/validate.js`). 앱 연결은 아래 4단계 앱 쪽 항목
-- 자체 백엔드 4단계: 그룹 현황 주소 `GET /api/groups/:groupId/status` (`server/app.js`). 멤버별 닉네임, 사진, 최근 7일 운동 날짜와 오늘 인증샷 경로를 한 번에 돌려주고, 내가 차단한 사람은 뺌. 그 그룹 멤버만 볼 수 있음(403). 앱 연결은 4-3 에서
+- 자체 백엔드 4단계: 그룹 현황 주소 `GET /api/groups/:groupId/status` (`server/app.js`). 멤버별 닉네임, 사진, 최근 7일 운동 날짜와 오늘 인증샷 경로를 한 번에 돌려주고, 내가 차단한 사람은 뺌. 그 그룹 멤버만 볼 수 있음(403). 앱 연결은 아래 4단계 앱 쪽 항목
 - 자체 백엔드 4단계 앱 쪽: 리더보드(`fetchGroupWorkoutDates`)가 Supabase 를 직접 읽지 않고 위 주소에 로그인 토큰을 실어 요청 (`src/server/api.js`). 멤버 id 목록 대신 그룹 id 를 넘김 (`src/components/Leaderboard.jsx`). 테스트 4개 추가
+- 자체 백엔드 4단계 앱 쪽: 그룹 현황(`fetchGroupStatus`)도 Supabase 를 직접 읽지 않고 위 주소에 요청. 서버가 실패하면 빈 목록 대신 오류를 던져, 새로고침 중 잠깐 실패해도 먼저 보이던 멤버가 사라지지 않음. 테스트를 새 주소 기준으로 바꿈
 
 ## 0.9.0 (2026-11-27)
 

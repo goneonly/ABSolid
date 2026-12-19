@@ -238,50 +238,54 @@ describe('사용자 차단', () => {
   })
 })
 
-describe('그룹 화면 데이터', () => {
-  // 테이블 이름별로 정해 둔 결과를 돌려주는 가짜 조회 (select, eq, in, gte 를 몇 번 이어 불러도 같은 결과)
-  const tables = (results) =>
-    client.from.mockImplementation((name) => {
-      const query = Object.assign(Promise.resolve(results[name]), {})
-      for (const step of ['select', 'eq', 'in', 'gte']) query[step] = () => query
-      return query
-    })
-
-  it('차단한 멤버는 빼고, 멤버별 운동 날짜와 오늘의 인증샷을 묶어 준다', async () => {
+// 백엔드 4-3: 그룹 현황은 Supabase 테이블을 직접 읽지 않고 자체 API 서버에서 받음 (차단한 사람은 서버가 뺌)
+describe('그룹 화면 데이터 (자체 API 서버)', () => {
+  beforeEach(() => {
     signedIn()
-    const today = todayKey()
-    tables({
-      group_members: { data: [{ user_id: 'u-1' }, { user_id: 'u-2' }, { user_id: 'u-3' }] },
-      user_blocks: { data: [{ blocked: 'u-3' }], error: null },
-      workouts: {
-        data: [
-          { user_id: 'u-1', date: today, photo_url: 'u-1/a.jpg' },
-          { user_id: 'u-1', date: '2026-01-01', photo_url: null },
-          { user_id: 'u-2', date: today, photo_url: null },
-          { user_id: 'u-3', date: today, photo_url: 'u-3/c.jpg' },
-        ],
-      },
-    })
-    client.rpc.mockResolvedValueOnce({ data: [{ id: 'u-1', nickname: '민준', avatar_url: 'https://a' }] })
     bucket.createSignedUrls = vi
       .fn()
       .mockResolvedValue({ data: [{ path: 'u-1/a.jpg', signedUrl: 'https://signed/a' }] })
-
-    const { members, photos, hiddenCount } = await fetchGroupStatus('g-1')
-
-    expect(hiddenCount).toBe(1)
-    expect(members.map((m) => [m.id, m.name, m.avatar, [...m.dates].sort()])).toEqual([
-      ['u-1', '민준', 'https://a', ['2026-01-01', today].sort()],
-      ['u-2', '이름 없음', '', [today]],
-    ])
-    expect(photos).toEqual([{ id: 'u-1', name: '민준', url: 'https://signed/a' }])
-    // 차단한 멤버의 사진은 서명 요청에도 넣지 않음
-    expect(bucket.createSignedUrls).toHaveBeenCalledWith(['u-1/a.jpg'], expect.any(Number))
   })
-  it('멤버가 없으면 빈 결과', async () => {
-    signedIn()
-    tables({ group_members: { data: [] }, user_blocks: { data: [], error: null } })
-    expect(await fetchGroupStatus('g-1')).toEqual({ members: [], photos: [], hiddenCount: 0 })
+  const STATUS = {
+    members: [
+      { id: 'u-1', nickname: '민준', avatar: 'https://a', dates: ['2026-12-18', '2026-12-19'] },
+      { id: 'u-2', nickname: null, avatar: '', dates: [] },
+    ],
+    photos: [{ id: 'u-1', path: 'u-1/a.jpg' }],
+    hiddenCount: 1,
+  }
+
+  it('그룹 id 와 오늘 날짜를 주소에 담고 로그인 토큰을 실어 요청한다', async () => {
+    replies([200, STATUS])
+    await fetchGroupStatus('g-1')
+    expect(fetch.mock.calls[0][0]).toBe(`/api/groups/g-1/status?today=${todayKey()}`)
+    expect(sentOptions().headers).toMatchObject({ Authorization: `Bearer ${TOKEN}` })
+  })
+  it('멤버를 화면 모양으로 바꾼다: 날짜는 Set, 닉네임이 없으면 이름 없음', async () => {
+    replies([200, STATUS])
+    const { members, hiddenCount } = await fetchGroupStatus('g-1')
+    expect(members).toEqual([
+      { id: 'u-1', name: '민준', avatar: 'https://a', dates: new Set(['2026-12-18', '2026-12-19']) },
+      { id: 'u-2', name: '이름 없음', avatar: '', dates: new Set() },
+    ])
+    expect(hiddenCount).toBe(1)
+  })
+  it('인증샷 경로는 볼 수 있는 주소로 바꾸고, 주소를 못 받은 사진은 뺀다', async () => {
+    replies([200, { ...STATUS, photos: [...STATUS.photos, { id: 'u-2', path: 'u-2/b.jpg' }] }])
+    const { photos } = await fetchGroupStatus('g-1')
+    expect(photos).toEqual([{ id: 'u-1', name: '민준', url: 'https://signed/a' }])
+  })
+  it('서버가 실패하거나(503) 연결이 끊기면 오류를 던진다', async () => {
+    replies([503, { error: '연결 실패' }])
+    await expect(fetchGroupStatus('g-1')).rejects.toThrow('그룹 현황을 가져오지 못했어요.')
+    offline()
+    await expect(fetchGroupStatus('g-1')).rejects.toThrow('Failed to fetch')
+  })
+  it('Supabase 테이블과 서버 함수를 직접 부르지 않는다', async () => {
+    replies([200, STATUS])
+    await fetchGroupStatus('g-1')
+    expect(client.from).not.toHaveBeenCalled()
+    expect(client.rpc).not.toHaveBeenCalled()
   })
 })
 

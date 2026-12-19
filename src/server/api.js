@@ -36,13 +36,6 @@ const firstRow = (data) => (Array.isArray(data) ? data[0] : data)
 // 그룹 조회에 함께 온 group_members(count) 를 memberCount 숫자로 풀어 줌 (admin.js 도 사용)
 export const withMemberCount = (g) => ({ ...g, memberCount: g.group_members?.[0]?.count ?? 0 })
 
-// 운동 기록 행들을 { 멤버 id: Set(날짜) } 로 묶음
-function datesByUser(rows) {
-  const out = {}
-  for (const w of rows || []) (out[w.user_id] ||= new Set()).add(w.date)
-  return out
-}
-
 // ── 사진 저장소 도우미 ───────────────────────
 const PHOTO_TTL = 60 * 60 * 8 // 인증샷 열람 주소 유효 시간 (8시간)
 
@@ -409,43 +402,29 @@ const removeGroupPhotoFile = (groupId) =>
 
 // 그룹 화면 데이터: 멤버(최근 7일 운동한 날짜 포함) + 오늘의 인증샷
 // 반환: { members: [{ id, name, avatar, dates: Set }], photos: [{ id, name, url }], hiddenCount }
-// 내가 차단한 멤버는 빼고, 뺀 인원 수를 hiddenCount 로 알려줌
+// 내가 차단한 멤버는 서버가 빼고, 뺀 인원 수를 hiddenCount 로 알려줌
+// 실패하면 Error (화면은 먼저 받아 둔 내용을 그대로 둠)
+// 백엔드 4-3: 자체 API 서버(server/app.js 의 GET /api/groups/:groupId/status)에 요청
 export async function fetchGroupStatus(groupId) {
-  // 멤버 목록과 내 차단 목록은 서로 기다릴 필요가 없어 함께 요청
-  const [{ data: rows }, blocked] = await Promise.all([
-    supabase.from('group_members').select('user_id').eq('group_id', groupId),
-    fetchBlockedIds(),
-  ])
-  const ids = (rows || []).map((m) => m.user_id)
-  if (!ids.length) return { members: [], photos: [], hiddenCount: 0 }
+  const url = `/api/groups/${groupId}/status?today=${todayKey()}`
+  const res = await fetch(url, { headers: await authHeaders() })
+  if (!res.ok) throw new Error(t('그룹 현황을 가져오지 못했어요. 잠시 후 다시 시도해 주세요.'))
+  const body = await res.json()
+  const members = body.members.map((m) => ({
+    id: m.id,
+    name: m.nickname || NO_NAME,
+    avatar: m.avatar || '',
+    dates: new Set(m.dates || []),
+  }))
 
-  const weekAgo = new Date()
-  weekAgo.setDate(weekAgo.getDate() - 6)
-  const today = todayKey() // 기록 날짜는 한국 날짜 기준 (toISOString 은 UTC 라 새벽에 하루 밀림)
-  const [{ data: profiles }, { data: workouts }] = await Promise.all([
-    supabase.rpc('get_group_profiles', { gid: groupId }),
-    supabase.from('workouts').select('user_id, date, photo_url').in('user_id', ids).gte('date', todayKey(weekAgo)),
-  ])
-  const profileOf = Object.fromEntries((profiles || []).map((p) => [p.id, p]))
-  const nameOf = (id) => profileOf[id]?.nickname || NO_NAME
-
-  const visible = (workouts || []).filter((w) => !blocked.has(w.user_id))
-  const datesOf = datesByUser(visible)
-  const todayPhotos = visible.filter((w) => w.date === today && w.photo_url)
-  const signed = await signPhotoPaths(todayPhotos.map((w) => w.photo_url))
-
-  const members = ids
-    .filter((id) => !blocked.has(id))
-    .map((id) => ({
-      id,
-      name: nameOf(id),
-      avatar: profileOf[id]?.avatar_url || '',
-      dates: datesOf[id] || new Set(),
-    }))
-  const photos = todayPhotos
-    .map((w) => ({ id: w.user_id, name: nameOf(w.user_id), url: signed[photoObjectPath(w.photo_url)] }))
+  // 인증샷: 서버가 준 저장 경로를 볼 수 있는 주소로 바꿈 (주소를 못 받은 사진은 뺌)
+  const nameOf = Object.fromEntries(members.map((m) => [m.id, m.name]))
+  const signed = await signPhotoPaths(body.photos.map((p) => p.path))
+  const photos = body.photos
+    .map((p) => ({ id: p.id, name: nameOf[p.id], url: signed[photoObjectPath(p.path)] }))
     .filter((p) => p.url)
-  return { members, photos, hiddenCount: ids.length - members.length }
+
+  return { members, photos, hiddenCount: body.hiddenCount }
 }
 
 // 리더보드용: 기간 안에 멤버별로 운동한 날짜: { 멤버 id: ['YYYY-MM-DD', ...] } / 실패하면 빈 객체

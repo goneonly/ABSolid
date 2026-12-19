@@ -294,6 +294,7 @@ const EN = {
   '서버 포함 전체 삭제': 'Deletes everything, including the server',
   '서버가 연결되어 있지 않아요.': 'Not connected to the server.',
   '서버에 연결할 수 없어요.': 'Can’t connect to the server.',
+  '그룹 현황을 가져오지 못했어요. 잠시 후 다시 시도해 주세요.': 'Couldn’t load the group. Please try again later.',
   '서버에 연결할 수 없어요. 광고 차단 프로그램이나 네트워크를 확인해 주세요.':
     'Can’t reach the server. Please check your ad blocker or network.',
   '서비스 현황을 확인하고 회원, 그룹, 신고를 관리해요.':
