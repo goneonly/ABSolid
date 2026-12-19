@@ -7,7 +7,7 @@
 
 ---
 
-## 다음 버전
+## 0.9.1 (2026-12-19)
 
 **내부**
 - 자체 백엔드 4단계 시작: 리더보드 주소 `GET /api/groups/:groupId/workouts` (`server/app.js`). 그 그룹 멤버만 볼 수 있고(403), 그룹 id 와 기간을 DB 에 묻기 전에 검사(400, `server/validate.js`). 앱 연결은 아래 4단계 앱 쪽 항목
