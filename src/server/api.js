@@ -448,16 +448,18 @@ export async function fetchGroupStatus(groupId) {
   return { members, photos, hiddenCount: ids.length - members.length }
 }
 
-// 리더보드용: 기간 안에 멤버별로 운동한 날짜: { 멤버 id: Set(날짜) }
-export async function fetchGroupWorkoutDates(memberIds, startKey, endKey) {
-  if (!memberIds?.length) return {}
-  const { data } = await supabase
-    .from('workouts')
-    .select('user_id, date')
-    .in('user_id', memberIds)
-    .gte('date', startKey)
-    .lte('date', endKey)
-  return datesByUser(data)
+// 리더보드용: 기간 안에 멤버별로 운동한 날짜: { 멤버 id: ['YYYY-MM-DD', ...] } / 실패하면 빈 객체
+// 백엔드 4-3: 자체 API 서버(server/app.js 의 GET /api/groups/:groupId/workouts)에 요청
+export async function fetchGroupWorkoutDates(groupId, startKey, endKey) {
+  try {
+    const url = `/api/groups/${groupId}/workouts?start=${startKey}&end=${endKey}`
+    const res = await fetch(url, { headers: await authHeaders() })
+    if (!res.ok) return {}
+    const body = await res.json()
+    return body.dates || {}
+  } catch {
+    return {} // 오프라인 등으로 요청 자체가 실패
+  }
 }
 
 // ── 응원 (v0.8 SQL) ──────────────────────────

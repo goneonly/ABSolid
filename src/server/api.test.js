@@ -26,6 +26,7 @@ const {
   blockUser,
   unblockUser,
   fetchGroupStatus,
+  fetchGroupWorkoutDates,
   fetchActiveAnnouncement,
 } = await import('./api.js')
 const { getRecords, saveRecord, todayKey } = await import('../lib/storage.js')
@@ -281,6 +282,34 @@ describe('그룹 화면 데이터', () => {
     signedIn()
     tables({ group_members: { data: [] }, user_blocks: { data: [], error: null } })
     expect(await fetchGroupStatus('g-1')).toEqual({ members: [], photos: [], hiddenCount: 0 })
+  })
+})
+
+// 백엔드 4-3: 리더보드 날짜는 Supabase 를 직접 읽지 않고 자체 API 서버에서 받음
+describe('리더보드 날짜 (자체 API 서버)', () => {
+  beforeEach(signedIn)
+  const DATES = { 'u-1': ['2026-12-18', '2026-12-19'], 'u-2': ['2026-12-18'] }
+
+  it('그룹 id 와 기간을 주소에 담고 로그인 토큰을 실어, 받은 날짜를 돌려준다', async () => {
+    replies([200, { dates: DATES }])
+    expect(await fetchGroupWorkoutDates('g-1', '2026-12-13', '2026-12-19')).toEqual(DATES)
+    expect(fetch.mock.calls[0][0]).toBe('/api/groups/g-1/workouts?start=2026-12-13&end=2026-12-19')
+    expect(sentOptions().headers).toMatchObject({ Authorization: `Bearer ${TOKEN}` })
+  })
+  it('서버가 실패(503, 403)하면 빈 객체', async () => {
+    replies([503, { error: '연결 실패' }], [403, { error: '그룹 멤버만 볼 수 있어요.' }])
+    expect(await fetchGroupWorkoutDates('g-1', '2026-12-13', '2026-12-19')).toEqual({})
+    expect(await fetchGroupWorkoutDates('g-1', '2026-12-13', '2026-12-19')).toEqual({})
+  })
+  it('연결이 끊겨도(오프라인) 오류를 던지지 않고 빈 객체', async () => {
+    offline()
+    expect(await fetchGroupWorkoutDates('g-1', '2026-12-13', '2026-12-19')).toEqual({})
+  })
+  it('Supabase 테이블을 직접 읽지 않는다', async () => {
+    replies([200, { dates: DATES }])
+    await fetchGroupWorkoutDates('g-1', '2026-12-13', '2026-12-19')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(client.from).not.toHaveBeenCalled()
   })
 })
 

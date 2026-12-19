@@ -14,7 +14,7 @@ const PERIODS = [
   { key: 'custom', label: t('직접 설정') },
 ]
 
-export default function Leaderboard({ members, myId, myName, records }) {
+export default function Leaderboard({ groupId, members, myId, myName, records }) {
   const [period, setPeriod] = useState('week')
   const [cs, setCs] = useState('')
   const [ce, setCe] = useState('')
@@ -30,11 +30,10 @@ export default function Leaderboard({ members, myId, myName, records }) {
     async function run() {
       if (!members.length) return
       setLoading(true)
-      const ids = members.map((m) => m.id)
       try {
         const [c, p] = await Promise.all([
-          fetchGroupWorkoutDates(ids, startKey, endKey),
-          fetchGroupWorkoutDates(ids, pStartKey, pEndKey),
+          fetchGroupWorkoutDates(groupId, startKey, endKey),
+          fetchGroupWorkoutDates(groupId, pStartKey, pEndKey),
         ])
         if (alive) {
           setCur(c)
@@ -49,7 +48,7 @@ export default function Leaderboard({ members, myId, myName, records }) {
     return () => {
       alive = false
     }
-  }, [members, startKey, endKey, pStartKey, pEndKey])
+  }, [groupId, members, startKey, endKey, pStartKey, pEndKey])
 
   const rows = useMemo(() => {
     if (!cur) return null

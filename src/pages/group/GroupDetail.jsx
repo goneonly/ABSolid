@@ -286,7 +286,7 @@ export default function GroupDetail({ group, records, myId, myName, myDates, onB
 
       {/* 멤버를 받기 전에는 같은 자리에 리더보드 모양 자리표시 (받은 뒤 카드가 갑자기 끼어들어 화면이 밀리지 않게) */}
       {loaded ? (
-        <Leaderboard members={members} myId={myId} myName={myName} records={records} />
+        <Leaderboard groupId={group.id} members={members} myId={myId} myName={myName} records={records} />
       ) : (
         <LeaderboardSkeleton />
       )}
