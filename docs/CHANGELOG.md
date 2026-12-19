@@ -11,6 +11,7 @@
 
 **내부**
 - 자체 백엔드 4단계 시작: 리더보드 주소 `GET /api/groups/:groupId/workouts` (`server/app.js`). 그 그룹 멤버만 볼 수 있고(403), 그룹 id 와 기간을 DB 에 묻기 전에 검사(400, `server/validate.js`). 앱은 아직 Supabase 를 직접 부름 (4-3 에서 연결)
+- 자체 백엔드 4단계: 그룹 현황 주소 `GET /api/groups/:groupId/status` (`server/app.js`). 멤버별 닉네임, 사진, 최근 7일 운동 날짜와 오늘 인증샷 경로를 한 번에 돌려주고, 내가 차단한 사람은 뺌. 그 그룹 멤버만 볼 수 있음(403). 앱 연결은 4-3 에서
 
 ## 0.9.0 (2026-11-27)
 
