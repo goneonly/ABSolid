@@ -442,11 +442,28 @@ export async function fetchGroupWorkoutDates(groupId, startKey, endKey) {
 }
 
 // ── 응원 (v0.8 SQL) ──────────────────────────
+const CHEER_FAILED = t('응원을 보내지 못했어요. 잠시 후 다시 시도해 주세요.')
+
 // 같은 그룹 멤버에게 하루 한 번. 새 응원 id 를 돌려줌 (오늘 이미 응원했으면 null)
+// 백엔드 5-3: 자체 API 서버(server/app.js 의 POST /api/cheers)에 요청
 export async function sendCheer(groupId, toUserId) {
-  const { data, error } = await supabase.rpc('send_cheer', { p_group: groupId, p_to: toUserId })
-  if (error) throw new Error(reasonOf(error, t('응원을 보내지 못했어요. 잠시 후 다시 시도해 주세요.')))
-  return data
+  let res
+  try {
+    res = await fetch('/api/cheers', {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: JSON.stringify({ groupId, toUserId }),
+    })
+  } catch {
+    throw new Error(CHEER_FAILED) // 요청 자체가 끊김(오프라인 등)
+  }
+  // 본문이 JSON 이 아니면(Vercel 오류 화면 등) null 로
+  const body = await res.json().catch(() => null)
+  // 서버가 이유를 글자로 알려 주면(차단 관계 등) 화면 언어로 바꿔 보여 주고, 없으면 일반 안내
+  if (!res.ok) throw new Error(typeof body?.error === 'string' ? tServer(body.error) : CHEER_FAILED)
+  // 성공인데 cheerId 가 없으면 응원이 저장됐는지 알 수 없음 (null 은 "오늘 이미 응원함" 이라는 정상 답)
+  if (body?.cheerId === undefined) throw new Error(CHEER_FAILED)
+  return body.cheerId
 }
 
 // 받은 사람 기기로 푸시 알림 (실패해도 응원 자체는 저장돼 있으므로 조용히 무시)

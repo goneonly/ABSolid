@@ -28,8 +28,10 @@ const {
   fetchGroupStatus,
   fetchGroupWorkoutDates,
   fetchActiveAnnouncement,
+  sendCheer,
 } = await import('./api.js')
 const { getRecords, saveRecord, todayKey } = await import('../lib/storage.js')
+const { setLanguageForTest } = await import('../lib/i18n.js')
 
 const UID = 'u-1'
 const TOKEN = 'tok-1' // 로그인 토큰 (자체 API 서버에 Authorization 헤더로 보냄)
@@ -314,6 +316,60 @@ describe('리더보드 날짜 (자체 API 서버)', () => {
     await fetchGroupWorkoutDates('g-1', '2026-12-13', '2026-12-19')
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(client.from).not.toHaveBeenCalled()
+  })
+})
+
+// 백엔드 5-3: 응원 보내기는 Supabase 를 직접 부르지 않고 자체 API 서버(/api/cheers)에 요청
+describe('응원 보내기 (자체 API 서버)', () => {
+  beforeEach(signedIn)
+  const FAILED = '응원을 보내지 못했어요. 잠시 후 다시 시도해 주세요.'
+
+  it('그룹과 받는 사람을 본문에, 로그인 토큰을 헤더에 실어 POST 로 보내고 응원 id 를 돌려준다', async () => {
+    replies([200, { cheerId: 42 }])
+    expect(await sendCheer('g-1', 'u-2')).toBe(42)
+    expect(fetch.mock.calls[0][0]).toBe('/api/cheers')
+    expect(sentOptions()).toMatchObject({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
+    })
+    expect(sentBody()).toEqual({ groupId: 'g-1', toUserId: 'u-2' })
+  })
+  it('오늘 이미 응원했으면 null', async () => {
+    replies([200, { cheerId: null }])
+    expect(await sendCheer('g-1', 'u-2')).toBeNull()
+  })
+  it('서버가 거절(422)하면 그 이유를 보여 준다', async () => {
+    replies([422, { error: '이 멤버에게는 응원을 보낼 수 없어요.' }])
+    await expect(sendCheer('g-1', 'u-2')).rejects.toThrow('이 멤버에게는 응원을 보낼 수 없어요.')
+  })
+  it('영어 모드면 서버가 알려 준 이유도 영어로 보여 준다', async () => {
+    setLanguageForTest('en')
+    try {
+      replies([422, { error: '이 멤버에게는 응원을 보낼 수 없어요.' }])
+      await expect(sendCheer('g-1', 'u-2')).rejects.toThrow("You can't cheer this member.")
+    } finally {
+      setLanguageForTest('ko')
+    }
+  })
+  it('본문 모양이 약속과 다르면(null, 글자가 아닌 error) 일반 안내', async () => {
+    replies([200, null], [504, { error: { code: '504' } }])
+    await expect(sendCheer('g-1', 'u-2')).rejects.toThrow(FAILED)
+    await expect(sendCheer('g-1', 'u-2')).rejects.toThrow(FAILED)
+  })
+  it('연결이 끊기면(오프라인) 영어 원문 대신 일반 안내', async () => {
+    offline()
+    await expect(sendCheer('g-1', 'u-2')).rejects.toThrow(FAILED)
+  })
+  it('본문이 JSON 이 아니면(Vercel 오류 화면 등) 성공 코드여도 일반 안내', async () => {
+    const html = (status) => new Response('<html></html>', { status })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(html(502)).mockResolvedValueOnce(html(200)))
+    await expect(sendCheer('g-1', 'u-2')).rejects.toThrow(FAILED)
+    await expect(sendCheer('g-1', 'u-2')).rejects.toThrow(FAILED)
+  })
+  it('Supabase 서버 함수를 직접 부르지 않는다', async () => {
+    replies([200, { cheerId: 42 }])
+    await sendCheer('g-1', 'u-2')
+    expect(client.rpc).not.toHaveBeenCalled()
   })
 })
 
