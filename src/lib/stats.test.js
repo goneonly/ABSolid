@@ -8,7 +8,11 @@ import {
   rankRows,
   withRankDelta,
   weeklySummary,
+  MAX_RANGE_DAYS,
+  isRangeShortened,
+  rangeLabel,
 } from './stats.js'
+import { MAX_RANGE_DAYS as SERVER_MAX_RANGE_DAYS, isDateRange } from '../../server/validate.js'
 
 // 2026-10-15(목) 한국 시간 09:00
 const THU = new Date(2026, 9, 15, 9)
@@ -38,6 +42,30 @@ describe('기간 계산', () => {
     expect(getRange('custom', '', '', THU)).toEqual(['2026-10-09', '2026-10-15'])
     expect(getRange('custom', '2026-10-10', '2026-10-01', THU)).toEqual(['2026-10-01', '2026-10-10'])
     expect(getRange('custom', '2026-10-03', '', THU)).toEqual(['2026-10-03', '2026-10-15'])
+  })
+  it('직접 설정: 1년(366일)을 넘으면 종료일을 기준으로 시작일을 당김', () => {
+    expect(getRange('custom', '2025-10-15', '2026-10-15', THU)).toEqual(['2025-10-15', '2026-10-15']) // 딱 366일은 그대로
+    expect(getRange('custom', '2025-10-14', '2026-10-15', THU)).toEqual(['2025-10-15', '2026-10-15'])
+    expect(getRange('custom', '2020-01-01', '', THU)).toEqual(['2025-10-15', '2026-10-15'])
+    expect(getRange('custom', '2026-10-15', '2020-01-01', THU)).toEqual(['2025-10-15', '2026-10-15']) // 앞뒤가 바뀌어도
+  })
+  it('직접 설정: 줄인 기간과 그 직전 기간을 서버가 받아 준다 (한도가 서버와 같음)', () => {
+    expect(MAX_RANGE_DAYS).toBe(SERVER_MAX_RANGE_DAYS)
+    const [start, end] = getRange('custom', '2020-01-01', '2026-10-15', THU)
+    expect(isDateRange(start, end)).toBe(true)
+    expect(isDateRange(...getPrevRange(start, end))).toBe(true)
+  })
+  it('직접 설정: 기간을 줄였는지 알려 줌 (칸을 비우거나 앞뒤가 바뀌어도 getRange 와 같은 기준)', () => {
+    expect(isRangeShortened('2025-10-15', '2026-10-15', THU)).toBe(false)
+    expect(isRangeShortened('2025-10-14', '2026-10-15', THU)).toBe(true)
+    expect(isRangeShortened('2026-10-15', '2025-10-14', THU)).toBe(true)
+    expect(isRangeShortened('2020-01-01', '', THU)).toBe(true)
+    expect(isRangeShortened('', '2020-01-01', THU)).toBe(true)
+    expect(isRangeShortened('', '', THU)).toBe(false)
+  })
+  it('기간 표시: 해가 바뀌면 연도를 붙여 1년이 하루처럼 보이지 않게', () => {
+    expect(rangeLabel('2026-10-12', '2026-10-15')).toBe('10.12 ~ 10.15')
+    expect(rangeLabel('2025-12-24', '2026-12-24')).toBe('2025.12.24 ~ 2026.12.24')
   })
   it('직전 기간은 같은 길이로 바로 앞', () => {
     expect(getPrevRange('2026-10-12', '2026-10-15')).toEqual(['2026-10-08', '2026-10-11'])

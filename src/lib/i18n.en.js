@@ -315,6 +315,8 @@ const EN = {
     'System follows your phone’s light or dark mode setting.',
   시작: 'Start',
   시작일: 'Start date',
+  '한 번에 최대 1년까지 볼 수 있어, 고른 기간의 마지막 1년만 보여 드려요.':
+    'You can view up to 1 year at a time, so this shows the last year of your range.',
   '시청 기록을 서버에 남기지 못해 이 기기에만 저장했어요.':
     'Couldn’t record your viewing on the server, so it’s saved on this device only.',
   신고: 'Report',

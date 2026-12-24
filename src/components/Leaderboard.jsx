@@ -2,7 +2,15 @@ import { t } from '../lib/i18n.js'
 import { useEffect, useMemo, useState } from 'react'
 import { todayKey } from '../lib/storage.js'
 import { fetchGroupWorkoutDates } from '../server/api.js'
-import { daysInRange, getPrevRange, getRange, rankRows, shortDate, withRankDelta } from '../lib/stats.js'
+import {
+  daysInRange,
+  getPrevRange,
+  getRange,
+  isRangeShortened,
+  rangeLabel,
+  rankRows,
+  withRankDelta,
+} from '../lib/stats.js'
 import RankBoard from './RankBoard.jsx'
 import { Card, CardTitle, Input, Sub, cx } from './ui.jsx'
 import { RankRowsSkeleton } from './skeletons.jsx'
@@ -59,6 +67,7 @@ export default function Leaderboard({ groupId, members, myId, myName, records })
   }, [cur, prev, members, myId, records, startKey, endKey, pStartKey, pEndKey])
 
   const totalDays = daysInRange(startKey, endKey)
+  const shortened = period === 'custom' && isRangeShortened(cs, ce)
 
   // 직접 설정을 처음 누르면 최근 7일(직접 설정의 기본 기간)을 날짜 칸에 채워 둠
   // (빈 날짜 칸은 아이폰에서 아무것도 보이지 않아, 무엇을 넣는 칸인지 알기 어려움)
@@ -73,11 +82,10 @@ export default function Leaderboard({ groupId, members, myId, myName, records })
 
   return (
     <Card>
-      <div className="flex items-center justify-between">
+      {/* 폭이 모자라면(좁은 폰에서 연도까지 붙은 날짜) 날짜가 중간에서 꺾이지 않고 통째로 아랫줄로 내려감 */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
         <CardTitle>{t('리더보드')}</CardTitle>
-        <span className="text-xs text-dim">
-          {shortDate(startKey)} ~ {shortDate(endKey)}
-        </span>
+        <span className="text-xs whitespace-nowrap text-dim">{rangeLabel(startKey, endKey)}</span>
       </div>
 
       {/* 기간 버튼: 한 줄로 두고 넘치면 옆으로 밀어 넘김. 카드 안쪽 여백까지 써서 끝에서 잘려 보이게 (더 있다는 표시) */}
@@ -104,6 +112,11 @@ export default function Leaderboard({ groupId, members, myId, myName, records })
             <DateField label={t('시작일')} value={cs} max={ce || todayKey()} onChange={setCs} />
             <DateField label={t('종료일')} value={ce} min={cs} max={todayKey()} onChange={setCe} />
           </div>
+          {shortened && (
+            <Sub className="mt-2 text-xs">
+              {t('한 번에 최대 1년까지 볼 수 있어, 고른 기간의 마지막 1년만 보여 드려요.')}
+            </Sub>
+          )}
         </div>
       )}
 

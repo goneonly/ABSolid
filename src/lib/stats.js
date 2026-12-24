@@ -37,21 +37,43 @@ function keysFrom(start, n) {
 }
 
 // ── 리더보드 ─────────────────────────────────
+// 직접 설정으로 볼 수 있는 가장 긴 기간 (윤년 1년). 서버 한도(server/validate.js)와 같아야 하고, 테스트가 확인함
+export const MAX_RANGE_DAYS = 366
+
+const daysBefore = (date, n) => {
+  const d = new Date(date)
+  d.setDate(d.getDate() - n)
+  return todayKey(d)
+}
+
+// 직접 설정으로 고른 [시작키, 끝키]: 비워 두면 최근 7일, 시작, 끝이 뒤바뀌면 바로잡음 (최대 기간으로 줄이기 전)
+function chosenRange(customStart, customEnd, today) {
+  const a = customStart || daysBefore(today, 6)
+  const b = customEnd || todayKey(today)
+  return a <= b ? [a, b] : [b, a]
+}
+
+// 고른 기간이 최대 기간을 넘어 getRange 가 줄였는지 (화면 안내용)
+export function isRangeShortened(customStart, customEnd, today = new Date()) {
+  return daysInRange(...chosenRange(customStart, customEnd, today)) > MAX_RANGE_DAYS
+}
+
+// 기간 표시: '10.12 ~ 10.15', 해가 바뀌면 '2025.12.24 ~ 2026.12.24'
+export function rangeLabel(startKey, endKey) {
+  const sameYear = startKey.slice(0, 4) === endKey.slice(0, 4)
+  const show = (key) => (sameYear ? shortDate(key) : key.replaceAll('-', '.'))
+  return `${show(startKey)} ~ ${show(endKey)}`
+}
+
 // 기간의 [시작키, 끝키] (week: 이번 주 월요일~오늘, month: 1일~오늘, 30d: 최근 30일, custom: 직접 설정)
 export function getRange(period, customStart, customEnd, today = new Date()) {
   const end = todayKey(today)
-  const daysAgo = (n) => {
-    const d = new Date(today)
-    d.setDate(d.getDate() - n)
-    return todayKey(d)
-  }
   if (period === 'week') return [todayKey(mondayOf(today)), end]
   if (period === 'month') return [`${end.slice(0, 8)}01`, end]
-  if (period === '30d') return [daysAgo(29), end]
-  // custom: 비워 두면 최근 7일, 시작, 끝이 뒤바뀌면 바로잡음
-  const a = customStart || daysAgo(6)
-  const b = customEnd || end
-  return a <= b ? [a, b] : [b, a]
+  if (period === '30d') return [daysBefore(today, 29), end]
+  // custom: 고른 기간이 최대 기간을 넘으면 시작일을 당김
+  const [from, to] = chosenRange(customStart, customEnd, today)
+  return daysInRange(from, to) <= MAX_RANGE_DAYS ? [from, to] : [daysBefore(parseKey(to), MAX_RANGE_DAYS - 1), to]
 }
 
 // 직전 동일 길이 기간 (순위 변동 비교용)
